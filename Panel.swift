@@ -47,6 +47,12 @@ final class Card: NSObject {
     u.voice = AVSpeechSynthesisVoice(language: "en-US")
     voice.speak(u)
   }
+  @objc func dictionary() {
+    guard let term = word.addingPercentEncoding(withAllowedCharacters: .alphanumerics),
+      let url = URL(string: "dict://" + term)
+    else { return }
+    if NSWorkspace.shared.open(url) { close() }
+  }
   @objc func close() { exit(0) }
   func place() {
     let f =
@@ -66,7 +72,7 @@ final class Card: NSObject {
     panel.isOpaque = false
     panel.backgroundColor = .clear
     panel.hasShadow = true
-    panel.level = .popUpMenu
+    panel.level = NSWindow.Level(rawValue: NSWindow.Level.popUpMenu.rawValue + 1)
     panel.collectionBehavior = [.moveToActiveSpace, .fullScreenAuxiliary, .transient]
     let view = NSVisualEffectView()
     view.material = .popover
@@ -95,7 +101,8 @@ final class Card: NSObject {
     heading.maximumNumberOfLines = 1
     heading.lineBreakMode = .byTruncatingTail
     let header = NSStackView(views: [
-      heading, NSView(), button("speaker.wave.2", "朗读 · Listen", #selector(speak)),
+      heading, NSView(), button("book", "系统词典 · Dictionary", #selector(dictionary)),
+      button("speaker.wave.2", "朗读 · Listen", #selector(speak)),
       button("xmark.circle.fill", "关闭 · Close", #selector(close)),
     ])
     header.spacing = 6

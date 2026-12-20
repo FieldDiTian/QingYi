@@ -14,6 +14,7 @@ let worker = Bundle.main.executableURL!.deletingLastPathComponent()
   .appendingPathComponent("worker")
 var task: Process?
 func lookup(_ p: CGPoint) {
+  guard !UserDefaults.standard.bool(forKey: "nativeOnly") else { return }
   if task?.isRunning == true { task?.terminate() }
   if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder" { return }
   logLine("Force Click")
@@ -42,7 +43,7 @@ struct ContactGate {
 }
 if CommandLine.arguments.contains("--test") {
   var gate = ContactGate()
-  for n:Int32 in [3,2,1,0] { precondition(!gate.permits(n)) }
+  for n: Int32 in [3, 2, 1, 0] { precondition(!gate.permits(n)) }
   precondition(gate.permits(1))
   let click = Press(origin: .zero, time: 1)
   precondition(click.accepts(.zero, at: 1.2))
@@ -85,7 +86,8 @@ else {
   _ = CGRequestListenEventAccess()
   let alert = NSAlert()
   alert.messageText = "请允许输入监控后重新打开轻译"
-  alert.informativeText = "Enable Input Monitoring in System Settings → Privacy & Security, then reopen QingYi."
+  alert.informativeText =
+    "Enable Input Monitoring in System Settings → Privacy & Security, then reopen QingYi."
   alert.runModal()
   exit(1)
 }
@@ -159,6 +161,12 @@ let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
 item.button?.image = NSImage(systemSymbolName: "character.bubble", accessibilityDescription: "轻译")
 item.button?.toolTip = "轻译 · Force Click"
 final class MenuActions: NSObject {
+  @objc func choose(_ sender: NSMenuItem) {
+    UserDefaults.standard.set(sender.tag == 1, forKey: "nativeOnly")
+    for option in sender.menu?.items ?? [] where option.action == sender.action {
+      option.state = option === sender ? .on : .off
+    }
+  }
   @objc func stop() {
     if task?.isRunning == true { task?.terminate() }
     NSApp.terminate(nil)
@@ -172,6 +180,14 @@ let actions = MenuActions()
 let menu = NSMenu()
 menu.addItem(withTitle: "轻译   ·   单指重压查词", action: nil, keyEquivalent: "")
 menu.addItem(withTitle: "本机英译中   ·   Local translation", action: nil, keyEquivalent: "")
+menu.addItem(.separator())
+for (index, title) in ["轻译优先 · QingYi first", "仅系统查询 · Native only"].enumerated() {
+  let option = menu.addItem(
+    withTitle: title, action: #selector(MenuActions.choose(_:)), keyEquivalent: "")
+  option.tag = index
+  option.target = actions
+  option.state = (index == 1) == UserDefaults.standard.bool(forKey: "nativeOnly") ? .on : .off
+}
 menu.addItem(.separator())
 menu.addItem(withTitle: "触控板设置…", action: #selector(MenuActions.settings), keyEquivalent: "")
   .target = actions

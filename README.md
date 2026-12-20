@@ -21,9 +21,9 @@ Open `~/Applications/轻译.app`. Force Click an English word. The speaker reads
 
 ## 系统设置 / System settings
 
-系统设置 → 触控板 → 光标与点按，保持用力点按与触觉反馈开启。如遇双弹窗，可把查询与数据检测器改为“关闭”，日期和地址等系统检测也会受影响。退出轻译不会更改系统设置。要恢复，退出后将这项改回“单指用力点按”。若系统询问权限，输入监控用于按下检测，辅助功能用于文本定位，屏幕录制用于局部 OCR。
+保留单指用力点按、查询与数据检测器以及触觉反馈。默认轻译浮窗优先，书本按钮可在系统词典中查词。菜单栏可切换到仅系统查询。原生查询面板可能同时出现。
 
-System Settings → Trackpad → Point & Click. Leave Force Click and haptic feedback on. To avoid two popups, turn off Look up & data detectors. This also affects date and address gestures. To restore, quit and select Force Click with One Finger. Input Monitoring, Accessibility and Screen Recording may be required.
+Keep Force Click and Look up & data detectors enabled. QingYi presents a separate foreground panel. Click the book to open Dictionary or choose Native only in the menu bar. The native panel can still appear. Input Monitoring, Accessibility and Screen Recording may be required.
 
 ## 实现 / Implementation
 
