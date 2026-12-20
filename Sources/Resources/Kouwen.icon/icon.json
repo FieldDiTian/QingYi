@@ -1,0 +1,16 @@
+{
+  "fill": { "solid": "extended-srgb:0.56,0.02,0.01,1.0" },
+  "groups": [
+    {
+      "layers": [
+        {
+          "image-name": "Kouwen.png",
+          "name": "Book",
+          "position": { "scale": 0.94, "translation-in-points": [0, 0] }
+        }
+      ],
+      "specular": false
+    }
+  ],
+  "supported-platforms": { "squares": ["macOS"] }
+}

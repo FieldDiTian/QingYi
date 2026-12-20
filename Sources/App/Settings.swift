@@ -1,4 +1,5 @@
 import Cocoa
+import ServiceManagement
 
 final class Preferences: NSObject, NSWindowDelegate {
   let window = NSWindow(
@@ -16,6 +17,8 @@ final class Preferences: NSObject, NSWindowDelegate {
   let endpoint = NSTextField()
   let secret = NSSecureTextField()
   let info = NSTextField(wrappingLabelWithString: "")
+  let launchSwitch = NSSwitch()
+  let loginSettings = NSButton(title: "在系统设置中允许…", target: nil, action: nil)
   let remember = NSButton(checkboxWithTitle: "自动保存查询记录和双语例句", target: nil, action: nil)
   let forget = NSButton(title: "删除密钥", target: nil, action: nil)
   var selected: Engine { Engine.allCases[engine.indexOfSelectedItem] }
@@ -98,9 +101,18 @@ final class Preferences: NSObject, NSWindowDelegate {
     picker.segmentDistribution = .fillEqually
     put(picker, 14, 204, 444, 34)
     note("在英文单词上用力点按即可查词，无需选中。选择同时显示时，叩文会尽量避开系统查询窗口。", 145)
-    separator(134)
-    title("单词本", 94)
-    note("点翻译卡片上的星标收藏词条和双语例句。关闭自动保存后，只有手动收藏的词条会写入本机。", 39)
+    separator(144)
+    title("单词本", 110)
+    note("点翻译卡片上的星标收藏词条和双语例句。关闭自动保存后，只有手动收藏的词条会写入本机。", 61)
+    separator(56)
+    title("登录时启动叩文", 16)
+    launchSwitch.setAccessibilityLabel("登录时启动叩文")
+    launchSwitch.target = self
+    launchSwitch.action = #selector(toggleLaunch)
+    put(launchSwitch, 410, 14, 44, 28)
+    loginSettings.target = self
+    loginSettings.action = #selector(openLoginSettings)
+    put(loginSettings, 212, 10, 188, 36)
     view = pages[1]
     title("翻译服务", 244)
     engine.addItems(withTitles: Engine.allCases.map { $0.rawValue })
@@ -144,6 +156,43 @@ final class Preferences: NSObject, NSWindowDelegate {
       self, selector: #selector(refresh), name: NSApplication.didBecomeActiveNotification,
       object: nil)
   }
+  @objc func openLoginSettings() {
+    SMAppService.openSystemSettingsLoginItems()
+  }
+
+  // Use the OS registration as the sole source of truth, including external changes.
+  func refreshLogin() {
+    let status = SMAppService.mainApp.status
+    launchSwitch.state = status == .enabled ? .on : .off
+    loginSettings.isHidden = status != .requiresApproval
+  }
+
+  @objc func toggleLaunch() {
+    let service = SMAppService.mainApp
+    let enable = launchSwitch.state == .on
+    defer { refreshLogin() }
+    do {
+      if enable {
+        if service.status == .requiresApproval {
+          openLoginSettings()
+        } else if service.status != .enabled {
+          try service.register()
+        }
+      } else if service.status != .notRegistered {
+        try service.unregister()
+      }
+    } catch {
+      let alert = NSAlert()
+      alert.messageText = "无法更改登录时启动设置"
+      alert.informativeText = error.localizedDescription
+      alert.addButton(withTitle: "打开系统设置")
+      alert.addButton(withTitle: "关闭")
+      alert.beginSheetModal(for: window) { response in
+        if response == .alertFirstButtonReturn { SMAppService.openSystemSettingsLoginItems() }
+      }
+    }
+  }
+
   @objc func openAccess() {
     if !AXIsProcessTrusted() {
       _ = AXIsProcessTrustedWithOptions(["AXTrustedCheckOptionPrompt": true] as CFDictionary)
@@ -268,6 +317,7 @@ final class Preferences: NSObject, NSWindowDelegate {
     if !success && !canTryCapture { missing() }
   }
   @objc func refresh() {
+    refreshLogin()
     accessibility.title = AXIsProcessTrusted() ? "辅助功能已允许" : "允许辅助功能…"
     let ok = canTryCapture
     if ok { defaults.removeObject(forKey: key) }

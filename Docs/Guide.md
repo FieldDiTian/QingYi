@@ -11,9 +11,9 @@ Unzip and move the app to Applications. Requires Apple silicon, macOS 26+, a For
 By default, Apple Intelligence translates the full sentence first. Chinese tokenization and a second model call align the marked English span with its contextual meaning. Apple Translation is a fallback. Acronyms may be ambiguous or misread. An isolated LFJ remained undefined in testing. ASIDE was interpreted as an English word.
 
 
-打开 `~/Applications/叩文.app`。菜单栏出现对话气泡后，在英文上单指用力点按。无需选字或快捷键。点扬声器朗读，点外部、滚动或按 Esc 关闭。菜单可退出或进入触控板设置。没有安装登录项。
+打开 `~/Applications/叩文.app`。菜单栏出现对话气泡后，在英文上单指用力点按。无需选字或快捷键。点扬声器朗读，点外部、滚动或按 Esc 关闭。菜单可退出或进入触控板设置。「设置 → 查词 → 登录时启动叩文」默认关闭。开启后，下次登录 macOS 时会自动启动。如果系统提示需要批准，请打开「系统设置 → 通用 → 登录项与扩展」。
 
-Open `~/Applications/叩文.app`. Force Click an English word. The speaker reads it aloud. Click away, scroll or press Esc to close. Use the menu bar bubble to quit. Launch manually after login.
+Open `~/Applications/叩文.app`. Force Click an English word. The speaker reads it aloud. Click away, scroll or press Esc to close. Use the menu bar bubble to quit. Launch at Login is off by default. Enable it in Settings → 查词. If macOS requests approval, open System Settings → General → Login Items & Extensions.
 
 ## 单词本与翻译引擎 · Vocabulary and engines
 

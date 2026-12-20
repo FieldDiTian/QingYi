@@ -17,9 +17,10 @@ trap 'rm -r "$stage"' EXIT
 dest="$stage/叩文.app"
 mkdir -p "$dest/Contents/MacOS"
 cp ../.build/listen ../.build/worker "$dest/Contents/MacOS/"
-mkdir -p "$stage/QingYi.iconset" "$dest/Contents/Resources"
-swift Icon.swift "$stage/QingYi.iconset"
-iconutil -c icns "$stage/QingYi.iconset" -o "$dest/Contents/Resources/QingYi.icns"
+mkdir -p "$dest/Contents/Resources"
+xcrun actool --compile "$dest/Contents/Resources" --platform macosx \
+  --minimum-deployment-target 26.0 --target-device mac --app-icon Kouwen \
+  --output-partial-info-plist "$stage/icon.plist" "$(cd .. && pwd)/Sources/Resources/Kouwen.icon"
 cat > "$dest/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
@@ -29,12 +30,12 @@ cat > "$dest/Contents/Info.plist" <<PLIST
 <key>CFBundleExecutable</key><string>listen</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>$BUILD</string>
-<key>CFBundleIconFile</key><string>QingYi.icns</string>
 <key>CFBundleShortVersionString</key><string>$VERSION</string><key>LSMinimumSystemVersion</key><string>26.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 PLIST
+/usr/libexec/PlistBuddy -c "Merge '$stage/icon.plist'" "$dest/Contents/Info.plist"
 codesign --force --sign "$identity" --identifier worker "$dest/Contents/MacOS/worker"
 codesign --force --sign "$identity" "$dest"
 codesign --verify --deep --strict "$dest"
@@ -55,5 +56,12 @@ for previous in "$target" "$reference"; do
   [[ "$previous" != "$reference" ]] || break
 done
 mkdir -p "$(dirname "$target")"
-ditto "$dest" "$target"
-codesign --verify --deep --strict "$target"
+# Replace the complete signed bundle so older, unsealed icon resources cannot survive.
+if [[ -e "$target" ]]; then
+  mv "$target" "$stage/previous.bundle"
+fi
+if ! ditto "$dest" "$target" || ! codesign --verify --deep --strict "$target"; then
+  [[ ! -e "$target" ]] || mv "$target" "$stage/incomplete.bundle"
+  [[ ! -e "$stage/previous.bundle" ]] || mv "$stage/previous.bundle" "$target"
+  exit 1
+fi
