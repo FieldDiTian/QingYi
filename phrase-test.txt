@@ -1,0 +1,25 @@
+let examples=[
+("Turn the light off.","off","Turn off"),("She looked the number up.","looked","looked up"),("They called the meeting off.","called","called off"),("He turned the offer down.","turned","turned down"),("I put the book on the table.","put","put"),("He picked the kids up.","picked","picked up"),
+("The robot must account for uncertainty in its motion model.","account","account for"),
+("The robot must account for uncertainty in its motion model.","for","account for"),
+("Open a bank account for your child.","account","bank account"),
+("Exports account for 30% of GDP.","account","account for"),
+("She gave up smoking.","gave","gave up"),
+("They called off the meeting.","off","called off"),
+("He looks forward to it.","forward","looks forward to"),
+("They ran out of time.","out","ran out of"),
+("We put up with delays.","with","put up with"),
+("Your account is locked.","account","account"),
+("My account must account for risk.","account","account for"),
+("The cat sat on the mat.","cat","cat"),
+("She gave, up until today, generously.","gave","gave"),
+("The robot must account for uncertainty.","robot","robot")
+]
+var failures=0
+for (s,t,expected) in examples {
+ let index=(s as NSString).range(of:t,options:.backwards).location
+ let result=LookupPhrase(t,in:s,offset:index)
+ if result.term != expected {print(s,result.term,"expected",expected);failures+=1}
+}
+print(examples.count-failures,"/",examples.count)
+exit(failures==0 ? 0:1)

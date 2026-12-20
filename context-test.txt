@@ -1,0 +1,15 @@
+import Translation
+Task {
+for (s,t) in [("Turn the light off.","Turn"),("Turn the light off.","off"),("She looked the number up.","looked"),("They called the meeting off.","called"),("He turned the offer down.","turned"),("She looked at the sky.","sky"),("The robot must account for uncertainty.","account"),("Exports account for 30% of GDP.","account"),("She spilled the beans.","spilled"),("I put the book on the table.","put"),("The drone took off.","took"),("He picked the kids up.","picked")]{
+ do{
+ let r=(s as NSString).range(of:t)
+ let hint=LookupPhrase(t,in:s,offset:r.location)
+ let cn=try await translateSentence(s)
+
+ let a=try await contextualize(s,hint,cn)
+ print(t,hint.term,"=>",a);fflush(stdout)
+ }catch{print(error)}
+}
+exit(0)
+}
+dispatchMain()

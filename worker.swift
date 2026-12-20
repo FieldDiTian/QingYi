@@ -7,7 +7,7 @@ let app = NSApplication.shared
 app.setActivationPolicy(.accessory)
 let card = MainActor.assumeIsolated { Card() }
 var complete = false
-func present(_ result: String) {
+func present(_ result: String, offset: Int) {
   if !args.contains("--show") {
     emit(result)
     exit(0)
@@ -16,11 +16,19 @@ func present(_ result: String) {
     separatedBy: " | ")
   guard fields.count >= 2, fields[0].rangeOfCharacter(from: .letters) != nil else { exit(0) }
   let term = fields[0]
-  let context = fields.dropFirst().joined(separator: " | ")
+  guard let (context, offset) = exampleAt(fields.dropFirst().joined(separator: " | "), term, offset)
+  else { exit(0) }
   DispatchQueue.main.async {
     guard !complete else { return }
     complete = true
-    card.show(term, context, point)
+    if args.contains("--both") || NativeLookup.dismiss(point, term) {
+      card.show(LookupPhrase(term, in: context, offset: offset), context, point)
+    } else {
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.14) {
+        _ = NativeLookup.dismiss(point, term)
+        card.show(LookupPhrase(term, in: context, offset: offset), context, point)
+      }
+    }
   }
 }
 let args = CommandLine.arguments
@@ -41,6 +49,7 @@ func value(_ r: CFRange) -> AXValue {
   var r = r
   return AXValueCreate(.cfRange, &r)!
 }
+var axOffset = 0
 func lookup(_ point: CGPoint) -> String {
   var elem: AXUIElement?
   let system = AXUIElementCreateSystemWide()
@@ -76,6 +85,7 @@ func lookup(_ point: CGPoint) -> String {
               guard AXValueGetValue(b as! AXValue, .cgRect, &rect), rect.contains(point) else {
                 return ""
               }
+              axOffset = word.location
               return "AX \(ns.substring(with:word)) | \(s.replacingOccurrences(of:"\n",with:" "))"
             }
           }
@@ -90,15 +100,13 @@ func lookup(_ point: CGPoint) -> String {
   return roles.joined(separator: "/")
 }
 let point = CGPoint(x: Double(args[1])!, y: Double(args[2])!)
+let options =
+  args.contains("--options") ? try Options.receive(.standardInput) : Options(remember: false)
 let result = lookup(point)
 if result.hasPrefix("AX ") {
-  present(result)
+  present(result, offset: axOffset)
   app.run()
   exit(0)
-}
-guard CGPreflightScreenCaptureAccess() else {
-  emit("No screen access")
-  exit(1)
 }
 let rect = CGRect(x: point.x - 620, y: point.y - 80, width: 1240, height: 160).intersection(
   NSScreen.screens.map {
@@ -107,31 +115,49 @@ let rect = CGRect(x: point.x - 620, y: point.y - 80, width: 1240, height: 160).i
       height: $0.frame.height)
   }.first(where: { $0.contains(point) }) ?? .zero)
 guard rect.contains(point) else { exit(1) }
-SCScreenshotManager.captureImage(in: rect) { im, error in
+func recognize(_ im: CGImage?) {
   guard let im else {
     emit("capture failed")
     exit(1)
   }
   let req = VNRecognizeTextRequest()
   req.recognitionLevel = .fast
-  try? VNImageRequestHandler(cgImage: im).perform([req])
+  do { try VNImageRequestHandler(cgImage: im).perform([req]) } catch { fputs("\(error)\n", stderr) }
   let p = CGPoint(x: (point.x - rect.minX) / rect.width, y: 1 - (point.y - rect.minY) / rect.height)
   var hit: String?
+  var offset = 0
   for obs in req.results ?? [] {
     guard let c = obs.topCandidates(1).first else { continue }
     c.string.enumerateSubstrings(in: c.string.startIndex..<c.string.endIndex, options: .byWords) {
       word, r, _, _ in
-      if let b = try? c.boundingBox(for: r), b.boundingBox.contains(p) {
+      if let b = try? c.boundingBox(for: r),
+        b.boundingBox.insetBy(dx: -1 / rect.width, dy: -3 / rect.height).contains(p)
+      {
+        offset = NSRange(r, in: c.string).location
         hit = "OCR \(word!) | \(c.string)"
       }
     }
   }
   if let hit {
-    present(hit)
+    present(hit, offset: offset)
     return
   }
   emit("miss")
   exit(1)
+}
+if args.contains("--show") {
+  emit("capture")
+  DispatchQueue.global().async {
+    let data = FileHandle.standardInput.readDataToEndOfFile()
+    guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { exit(1) }
+    recognize(CGImageSourceCreateImageAtIndex(source, 0, nil))
+  }
+} else {
+  guard CGPreflightScreenCaptureAccess() else {
+    emit("No screen access")
+    exit(1)
+  }
+  SCScreenshotManager.captureImage(in: rect) { im, _ in recognize(im) }
 }
 DispatchQueue.main.asyncAfter(deadline: .now() + 3) {
   if complete { return }

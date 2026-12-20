@@ -1,0 +1,60 @@
+let temp = URL.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+defer { try? FileManager.default.removeItem(at:temp) }
+let db = try Notebook(directory:temp)
+var e = Entry(word:"bank",meaning:"银行",example:"The bank is closed.",translation:"银行关门了。")
+try db.save(e)
+try db.star(e,true)
+try db.save(e)
+try db.save(Entry(word:"bank",meaning:"河岸",example:"I sat on the bank.",translation:"我坐在河岸上。"))
+let rows = try Notebook(directory:temp).all()
+precondition(rows.count == 2 && rows.last!.starred)
+try db.clear()
+let left = try db.all()
+precondition(left.count==1)
+try db.remove(e)
+let empty = try db.all()
+precondition(empty.isEmpty)
+let text="First sentence. The bank is closed. Last sentence."
+let (example,pos)=exampleAt(text,"bank",(text as NSString).range(of:"bank").location)!
+precondition(example.trimmingCharacters(in:.whitespaces) == e.example && pos==4)
+let hit=LookupPhrase("bank",in:example,offset:pos)
+for engine in [Engine.openAI,.claude] {
+ let config=Options(engine:engine,model:engine.defaultModel,secret:"dummy")
+ let pipe=Pipe()
+ try config.send(pipe.fileHandleForWriting)
+ try pipe.fileHandleForWriting.write(contentsOf:Data([1,2,3]))
+ try pipe.fileHandleForWriting.close()
+ let decoded=try Options.receive(pipe.fileHandleForReading)
+ precondition(decoded.secret=="dummy" && decoded.engine==engine && pipe.fileHandleForReading.readDataToEndOfFile()==Data([1,2,3]))
+ let req=try Provider.request(decoded,example,hit)
+ let body=String(decoding:req.httpBody!,as:UTF8.self)
+ precondition(body.contains("【bank】") && !body.contains("dummy") && !body.contains("First sentence"))
+ let claude=engine == .claude
+ precondition(req.value(forHTTPHeaderField:claude ? "x-api-key":"Authorization") == (claude ? "dummy":"Bearer dummy"))
+ let block=["type":claude ? "text":"output_text","text":"{\"meaning\":\"银行\",\"translation\":\"银行关门了。\"}"]
+ let result:Provider.JSON = claude ? ["content":[block]] : ["output":[["type":"message","content":[block]]]]
+ let bytes=try JSONSerialization.data(withJSONObject:result)
+ let parsed=try Provider.parse(bytes,200)
+ precondition(parsed.0 == e.meaning && parsed.1 == e.translation)
+ for status in [401,403,429,500] { precondition((try? Provider.parse(bytes,status)) == nil) }
+ precondition((try? Provider.parse(Data(),200)) == nil)
+}
+print("Notebook, sentence, private pipe, OpenAI and Claude fixtures passed")
+for engine in Engine.allCases where engine.cloud && engine != .claude && engine != .openAI {
+ let custom=engine == .custom
+ let config=Options(engine:engine,model:custom ? "demo":engine.defaultModel,secret:custom ? "":"dummy",endpoint:"http://127.0.0.1:11434/v1/")
+ let req=try Provider.request(config,example,hit)
+ precondition(!config.model.isEmpty && req.url!.path.hasSuffix("/chat/completions"))
+ precondition(req.value(forHTTPHeaderField:"Authorization") == (custom ? nil:"Bearer dummy"))
+ let payload=try JSONSerialization.jsonObject(with:req.httpBody!) as! Provider.JSON
+ precondition((payload["messages"] as? [Provider.JSON])?.count == 2)
+ if !custom {precondition(req.url!.scheme=="https" && req.url!.host != "127.0.0.1")}
+}
+for invalid in ["http://example.com","https://key@host/v1","https://host/v1?key=test","file:///tmp","http://localhost.example.com",""] {
+ precondition(Engine.customURL(invalid)==nil)
+}
+precondition(Engine.customURL("https://example.org/v1/chat/completions/")?.absoluteString=="https://example.org/v1/chat/completions")
+let mock=["choices":[["message":["content":"<think>{}</think>{\"meaning\":\"银行\",\"translation\":\"银行关门了。\"}"]]]]
+let parsedChat=try Provider.parse(JSONSerialization.data(withJSONObject:mock),200)
+precondition(parsedChat.0 == e.meaning)
+print("Chat presets, URL validation, response parsing passed")

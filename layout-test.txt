@@ -1,0 +1,15 @@
+var count=0
+for width:CGFloat in [1280,1440,1920] {
+for left:CGFloat in [0,-1920] {
+let screen=CGRect(x:left,y:0,width:width,height:850)
+for x in stride(from:left,through:left+width,by:40) {
+for y:CGFloat in [10,400,820] {
+let obstacle=CGRect(x:max(left,min(x-220,left+width-440)),y:160,width:440,height:510)
+let result=position(CGPoint(x:x,y:y),CGSize(width:386,height:255),screen,obstacle)
+precondition(!result.intersects(obstacle) && screen.contains(result))
+count+=1
+}
+}
+}
+}
+print(count)

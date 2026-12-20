@@ -1,4 +1,5 @@
 import Cocoa
+import ScreenCaptureKit
 
 let app = NSApplication.shared
 let debug = CommandLine.arguments.contains("--diagnose")
@@ -12,17 +13,98 @@ func fail(_ s: String) -> Never {
 }
 let worker = Bundle.main.executableURL!.deletingLastPathComponent()
   .appendingPathComponent("worker")
+var mode = UserDefaults.standard.integer(forKey: "lookupMode")
+func setNative(_ enabled: Bool) {
+  let key = "com.apple.trackpad.forceClick" as CFString
+  CFPreferencesSetValue(
+    key, NSNumber(value: enabled), kCFPreferencesAnyApplication, kCFPreferencesCurrentUser,
+    kCFPreferencesAnyHost)
+  CFPreferencesSynchronize(
+    kCFPreferencesAnyApplication, kCFPreferencesCurrentUser, kCFPreferencesAnyHost)
+  DistributedNotificationCenter.default().postNotificationName(
+    Notification.Name("com.apple.trackpad.settingsChanged"), object: nil, userInfo: nil,
+    deliverImmediately: true)
+}
+signal(SIGPIPE, SIG_IGN)
 var task: Process?
+func capture(_ point: CGPoint, _ output: FileHandle) {
+  guard preferences.canTryCapture else {
+    logLine("Screen access unavailable")
+    preferences.missing()
+    try? output.close()
+    return
+  }
+  let rect = CGRect(x: point.x - 620, y: point.y - 80, width: 1240, height: 160).intersection(
+    NSScreen.screens.map {
+      CGRect(
+        x: $0.frame.minX, y: NSScreen.screens[0].frame.maxY - $0.frame.maxY, width: $0.frame.width,
+        height: $0.frame.height)
+    }.first(where: { $0.contains(point) }) ?? .zero)
+
+  guard rect.contains(point) else {
+    try? output.close()
+    return
+  }
+  SCScreenshotManager.captureImage(in: rect) { image, error in
+    if let error { logLine("capture failed: " + error.localizedDescription) }
+    DispatchQueue.main.async { preferences.record(image != nil) }
+    defer { try? output.close() }
+    guard let image else { return }
+    let data = NSMutableData()
+    guard let dest = CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil) else {
+      return
+    }
+    CGImageDestinationAddImage(dest, image, nil)
+    guard CGImageDestinationFinalize(dest) else { return }
+    do { try output.write(contentsOf: data as Data) } catch {
+      logLine(error.localizedDescription)
+      return
+    }
+    if debug { logLine("capture delivered") }
+  }
+}
 func lookup(_ p: CGPoint) {
-  guard !UserDefaults.standard.bool(forKey: "nativeOnly") else { return }
+  guard mode != 1 else { return }
   if task?.isRunning == true { task?.terminate() }
   if NSWorkspace.shared.frontmostApplication?.bundleIdentifier == "com.apple.finder" { return }
   logLine("Force Click")
   let child = Process()
   child.executableURL = worker
-  child.arguments = [String(Double(p.x)), String(Double(p.y)), "--show"]
+  child.arguments = [String(Double(p.x)), String(Double(p.y)), "--show", "--options"]
+  if mode == 2 { child.arguments?.append("--both") }
+  let input = Pipe()
+  let reply = Pipe()
+  child.standardInput = input
+  child.standardOutput = reply
+  child.terminationHandler = { child in if debug { logLine("exit \(child.terminationStatus)") } }
   do {
+    let engine = Engine.current
+    let endpoint = engine.endpoint
+    let model = engine.model
+    let remember = !UserDefaults.standard.bool(forKey: "disableHistory")
     try child.run()
+    DispatchQueue.global().async {
+      let options = Options(
+        engine: engine, model: model,
+        secret: engine.cloud ? Keys.get(engine, endpoint: endpoint) : "", endpoint: endpoint,
+        remember: remember)
+      do { try options.send(input.fileHandleForWriting) } catch {
+        try? input.fileHandleForWriting.close()
+        return
+      }
+      let response = reply.fileHandleForReading.availableData
+      guard response.starts(with: Data("capture".utf8)) else {
+        try? input.fileHandleForWriting.close()
+        return
+      }
+      DispatchQueue.main.async {
+        guard child.isRunning else {
+          try? input.fileHandleForWriting.close()
+          return
+        }
+        capture(p, input.fileHandleForWriting)
+      }
+    }
     task = child
   } catch { logLine(error.localizedDescription) }
 }
@@ -52,6 +134,7 @@ if CommandLine.arguments.contains("--test") {
   logLine("timing and movement passed")
   exit(0)
 }
+var dragUntil: TimeInterval = 0
 var press: Press?
 let mask = CGEventMask((1 << 1) | (1 << 2) | (1 << 6))
 var activeTap: CFMachPort?
@@ -71,6 +154,7 @@ guard
           ? Press(origin: event.location, time: ProcessInfo.processInfo.systemUptime) : nil
       case .leftMouseDragged:
         if press?.accepts(event.location, at: ProcessInfo.processInfo.systemUptime) != true {
+          dragUntil = ProcessInfo.processInfo.systemUptime + 0.35
           if debug { logLine("drag or timeout") }
           press = nil
         }
@@ -135,15 +219,28 @@ let frame: Frame = { _, raw, n, _, _ in
         logLine("pressure without eligible click")
       }
     }
-    guard let click = press, let p = CGEvent(source: nil)?.location, click.accepts(p, at: now)
-    else { return }
+    guard let p = CGEvent(source: nil)?.location, now >= dragUntil else { return }
+    let candidate = press
     press = nil
-    lookup(click.origin)
+    if let candidate, candidate.accepts(p, at: now) {
+      lookup(p)
+      return
+    }
+    // The native lookup can consume the click before the pressure frame arrives.
+    guard f >= 350 else { return }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 0.04) {
+      guard let end = CGEvent(source: nil)?.location, now >= dragUntil,
+        hypot(end.x - p.x, end.y - p.y) <= 5
+      else { return }
+      lookup(p)
+    }
   }
 }
 if CommandLine.arguments.contains("--replay") {
   guard let cursor = CGEvent(source: nil)?.location else { exit(1) }
-  press = Press(origin: cursor, time: ProcessInfo.processInfo.systemUptime)
+  if !CommandLine.arguments.contains("--pressure-only") {
+    press = Press(origin: cursor, time: ProcessInfo.processInfo.systemUptime)
+  }
   var sample = [Float](repeating: 0, count: 24)
   for pressure: Float in [121, 217, 928, 922] {
     sample[13] = pressure
@@ -162,7 +259,10 @@ item.button?.image = NSImage(systemSymbolName: "character.bubble", accessibility
 item.button?.toolTip = "轻译 · Force Click"
 final class MenuActions: NSObject {
   @objc func choose(_ sender: NSMenuItem) {
-    UserDefaults.standard.set(sender.tag == 1, forKey: "nativeOnly")
+    if task?.isRunning == true { task?.terminate() }
+    mode = sender.tag
+    UserDefaults.standard.set(mode, forKey: "lookupMode")
+    setNative(mode != 0)
     for option in sender.menu?.items ?? [] where option.action == sender.action {
       option.state = option === sender ? .on : .off
     }
@@ -171,27 +271,66 @@ final class MenuActions: NSObject {
     if task?.isRunning == true { task?.terminate() }
     NSApp.terminate(nil)
   }
-  @objc func settings() {
-    NSWorkspace.shared.open(
-      URL(string: "x-apple.systempreferences:com.apple.Trackpad-Settings.extension")!)
+  lazy var book = makeHistory()
+  @objc func history() {
+    NSApp.activate(ignoringOtherApps: true)
+    book.makeKeyAndOrderFront(nil)
   }
+  @objc func settings() { preferences.show() }
 }
+// Accessory apps need an Edit menu for standard shortcuts in AppKit fields.
+let mainMenu = NSMenu()
+let editMenu = NSMenu(title: "编辑")
+for (title, action, key) in [
+  ("剪切", "cut:", "x"), ("复制", "copy:", "c"), ("粘贴", "paste:", "v"), ("全选", "selectAll:", "a"),
+] {
+  editMenu.addItem(withTitle: title, action: NSSelectorFromString(action), keyEquivalent: key)
+}
+mainMenu.addItem(withTitle: "编辑", action: nil, keyEquivalent: "").submenu = editMenu
+app.mainMenu = mainMenu
 let actions = MenuActions()
 let menu = NSMenu()
 menu.addItem(withTitle: "轻译   ·   单指重压查词", action: nil, keyEquivalent: "")
-menu.addItem(withTitle: "本机英译中   ·   Local translation", action: nil, keyEquivalent: "")
+menu.addItem(withTitle: Engine.current.rawValue, action: nil, keyEquivalent: "")
 menu.addItem(.separator())
-for (index, title) in ["轻译优先 · QingYi first", "仅系统查询 · Native only"].enumerated() {
+for (index, title) in ["仅轻译 · QingYi only", "仅系统查询 · Native only", "同时显示 · Both"].enumerated() {
   let option = menu.addItem(
     withTitle: title, action: #selector(MenuActions.choose(_:)), keyEquivalent: "")
   option.tag = index
   option.target = actions
-  option.state = (index == 1) == UserDefaults.standard.bool(forKey: "nativeOnly") ? .on : .off
+  option.state = index == mode ? .on : .off
 }
 menu.addItem(.separator())
-menu.addItem(withTitle: "触控板设置…", action: #selector(MenuActions.settings), keyEquivalent: "")
+let preferences = Preferences()
+menu.addItem(withTitle: "单词本 · 查询历史…", action: #selector(MenuActions.history), keyEquivalent: "h")
   .target = actions
+menu.addItem(withTitle: "设置…", action: #selector(MenuActions.settings), keyEquivalent: ",").target =
+  actions
 menu.addItem(withTitle: "退出轻译", action: #selector(MenuActions.stop), keyEquivalent: "").target =
   actions
+let releases = menu.insertItem(
+  withTitle: "版本与下载…", action: #selector(Preferences.releases), keyEquivalent: "",
+  at: menu.numberOfItems - 1)
+releases.target = preferences
+for (selector, symbol) in [
+  (#selector(MenuActions.history), "book.closed"), (#selector(MenuActions.settings), "gearshape"),
+  (#selector(Preferences.releases), "arrow.down.circle"), (#selector(MenuActions.stop), "power"),
+] {
+  menu.items.first(where: { $0.action == selector })?.image = NSImage(
+    systemSymbolName: symbol, accessibilityDescription: nil)
+}
 item.menu = menu
+if !CommandLine.arguments.contains("--replay") {
+  setNative(mode != 0)
+  DispatchQueue.main.async {
+    preferences.refresh()
+    if !UserDefaults.standard.bool(forKey: "didSetup") {
+      UserDefaults.standard.set(true, forKey: "didSetup")
+      preferences.show(true)
+    }
+  }
+  NotificationCenter.default.addObserver(
+    forName: NSApplication.willTerminateNotification, object: nil, queue: .main
+  ) { _ in if mode == 0 { setNative(true) } }
+}
 app.run()
