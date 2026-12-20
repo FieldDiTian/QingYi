@@ -1,0 +1,11 @@
+/listen
+/worker
+/target2
+
+/dist/
+*.log
+.DS_Store
+/.combined.swift
+/fixture.docx
+/fixture.pdf
+/fixture.rtf
