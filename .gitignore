@@ -9,3 +9,8 @@
 /fixture.docx
 /fixture.pdf
 /fixture.rtf
+
+/.build/
+/Tests/Fixtures/fixture.docx
+/Tests/Fixtures/fixture.pdf
+/Tests/Fixtures/fixture.rtf

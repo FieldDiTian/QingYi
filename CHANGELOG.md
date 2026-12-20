@@ -1,5 +1,13 @@
 # 版本记录 · Release notes
 
+## [v1.4.0](https://github.com/FieldDiTian/QingYi/releases/tag/v1.4.0)
+
+轻译更名为 **叩文 · Kouwen**。新图标用 A 和「文」表示英译中，用手指下的波纹表示触控板重压。窗口布局、翻译流程和本机数据路径保持不变。源码、脚本、测试和文档已分目录整理。
+
+升级时请退出轻译，解压 Kouwen-1.4.0-arm64.zip，把叩文.app 放进原应用目录。只运行新版。需要 Apple 芯片、macOS 26+ 和支持用力点按的触控板。使用开发者签名，未经 Apple 公证。
+
+QingYi is now **Kouwen**. The new icon pairs translation with a Force Click gesture. Settings, vocabulary history and Keychain identifiers are unchanged. Quit QingYi before launching Kouwen. This Apple silicon build requires macOS 26+ and a Force Touch trackpad. It is development signed and not notarized.
+
 ## [v1.3.0](https://github.com/FieldDiTian/QingYi/releases/tag/v1.3.0)
 
 - 在单词上用力点按，查看语境释义和整句译文。默认使用 Apple Intelligence，模型不可用时回退到 Apple 翻译。

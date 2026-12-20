@@ -3,7 +3,7 @@ set -eu
 cd "$(dirname "$0")"
 source ./Version.env
 ./build.sh
-target="${DEST_DIR:-$HOME/Applications}/轻译.app"
+target="${DEST_DIR:-$HOME/Applications}/叩文.app"
 identity="${QY_SIGN:-}"
 if [[ -z "$identity" ]]; then
   identity=$(security find-identity -p codesigning -v | awk '/Apple Development:/{print $2}')
@@ -14,9 +14,9 @@ if [[ -z "$identity" || "$identity" == "-" || "$identity" == *$'\n'* ]]; then
 fi
 stage=$(mktemp -d)
 trap 'rm -r "$stage"' EXIT
-dest="$stage/轻译.app"
+dest="$stage/叩文.app"
 mkdir -p "$dest/Contents/MacOS"
-cp listen worker "$dest/Contents/MacOS/"
+cp ../.build/listen ../.build/worker "$dest/Contents/MacOS/"
 mkdir -p "$stage/QingYi.iconset" "$dest/Contents/Resources"
 swift Icon.swift "$stage/QingYi.iconset"
 iconutil -c icns "$stage/QingYi.iconset" -o "$dest/Contents/Resources/QingYi.icns"
@@ -24,7 +24,8 @@ cat > "$dest/Contents/Info.plist" <<PLIST
 <?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
 <key>CFBundleIdentifier</key><string>local.ditian.QingYi</string>
-<key>CFBundleName</key><string>轻译</string>
+<key>CFBundleDisplayName</key><string>叩文</string>
+<key>CFBundleName</key><string>叩文</string>
 <key>CFBundleExecutable</key><string>listen</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleVersion</key><string>$BUILD</string>
@@ -39,7 +40,10 @@ codesign --force --sign "$identity" "$dest"
 codesign --verify --deep --strict "$dest"
 
 # Check the new app and helper against the installed version's identity before replacement.
-for previous in "$target" "${QY_REFERENCE:-$HOME/Applications/轻译.app}"; do
+legacy="$HOME/Applications/轻译.app"
+reference="${QY_REFERENCE:-$HOME/Applications/叩文.app}"
+if [[ ! -d "$reference" && -d "$legacy" ]]; then reference="$legacy"; fi
+for previous in "$target" "$reference"; do
   [[ -d "$previous" ]] || continue
   for suffix in "" "/Contents/MacOS/worker"; do
     requirement=$(codesign -dr - "$previous$suffix" 2>&1 | sed -n 's/^designated => //p')
@@ -48,7 +52,7 @@ for previous in "$target" "${QY_REFERENCE:-$HOME/Applications/轻译.app}"; do
       exit 1
     fi
   done
-  [[ "$previous" != "$HOME/Applications/轻译.app" ]] || break
+  [[ "$previous" != "$reference" ]] || break
 done
 mkdir -p "$(dirname "$target")"
 ditto "$dest" "$target"

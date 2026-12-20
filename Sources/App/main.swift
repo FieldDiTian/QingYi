@@ -169,9 +169,9 @@ guard
 else {
   _ = CGRequestListenEventAccess()
   let alert = NSAlert()
-  alert.messageText = "请允许输入监控后重新打开轻译"
+  alert.messageText = "请允许输入监控后重新打开叩文"
   alert.informativeText =
-    "Enable Input Monitoring in System Settings → Privacy & Security, then reopen QingYi."
+    "Enable Input Monitoring in System Settings → Privacy & Security, then reopen Kouwen."
   alert.runModal()
   exit(1)
 }
@@ -255,8 +255,8 @@ if CommandLine.arguments.contains("--replay") {
 logLine("Listening \(getpid())")
 app.setActivationPolicy(.accessory)
 let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
-item.button?.image = NSImage(systemSymbolName: "character.bubble", accessibilityDescription: "轻译")
-item.button?.toolTip = "轻译 · Force Click"
+item.button?.image = NSImage(systemSymbolName: "character.bubble", accessibilityDescription: "叩文")
+item.button?.toolTip = "叩文 · Force Click"
 final class MenuActions: NSObject {
   @objc func choose(_ sender: NSMenuItem) {
     if task?.isRunning == true { task?.terminate() }
@@ -290,10 +290,10 @@ mainMenu.addItem(withTitle: "编辑", action: nil, keyEquivalent: "").submenu = 
 app.mainMenu = mainMenu
 let actions = MenuActions()
 let menu = NSMenu()
-menu.addItem(withTitle: "轻译   ·   单指重压查词", action: nil, keyEquivalent: "")
+menu.addItem(withTitle: "叩文   ·   单指重压查词", action: nil, keyEquivalent: "")
 menu.addItem(withTitle: Engine.current.rawValue, action: nil, keyEquivalent: "")
 menu.addItem(.separator())
-for (index, title) in ["仅轻译 · QingYi only", "仅系统查询 · Native only", "同时显示 · Both"].enumerated() {
+for (index, title) in ["仅叩文 · Kouwen only", "仅系统查询 · Native only", "同时显示 · Both"].enumerated() {
   let option = menu.addItem(
     withTitle: title, action: #selector(MenuActions.choose(_:)), keyEquivalent: "")
   option.tag = index
@@ -306,7 +306,7 @@ menu.addItem(withTitle: "单词本 · 查询历史…", action: #selector(MenuAc
   .target = actions
 menu.addItem(withTitle: "设置…", action: #selector(MenuActions.settings), keyEquivalent: ",").target =
   actions
-menu.addItem(withTitle: "退出轻译", action: #selector(MenuActions.stop), keyEquivalent: "").target =
+menu.addItem(withTitle: "退出叩文", action: #selector(MenuActions.stop), keyEquivalent: "").target =
   actions
 let releases = menu.insertItem(
   withTitle: "版本与下载…", action: #selector(Preferences.releases), keyEquivalent: "",

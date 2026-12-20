@@ -8,7 +8,7 @@ final class Preferences: NSObject, NSWindowDelegate {
   let status = NSTextField(labelWithString: "")
   let action = NSButton(title: "", target: nil, action: nil)
   let picker = NSSegmentedControl(
-    labels: ["仅轻译", "仅系统查询", "同时显示"], trackingMode: .selectOne, target: nil, action: nil)
+    labels: ["仅叩文", "仅系统查询", "同时显示"], trackingMode: .selectOne, target: nil, action: nil)
   let defaults = UserDefaults.standard
   let key = "requestedCaptureOnce"
   let engine = NSPopUpButton()
@@ -62,10 +62,10 @@ final class Preferences: NSObject, NSWindowDelegate {
     icon.image = NSApp.applicationIconImage
     icon.imageScaling = .scaleProportionallyUpOrDown
     put(icon, 20, 423, 56, 56)
-    let brand = NSTextField(labelWithString: "轻译")
+    let brand = NSTextField(labelWithString: "叩文")
     brand.font = .systemFont(ofSize: 21, weight: .bold)
     put(brand, 84, 448, 200, 28)
-    let tagline = NSTextField(labelWithString: "QingYi   ·   英译中")
+    let tagline = NSTextField(labelWithString: "Kouwen   ·   英译中")
     tagline.textColor = .secondaryLabelColor
     put(tagline, 84, 427, 240, 19)
     let version =
@@ -97,7 +97,7 @@ final class Preferences: NSObject, NSWindowDelegate {
     picker.action = #selector(changeMode)
     picker.segmentDistribution = .fillEqually
     put(picker, 14, 204, 444, 34)
-    note("在英文单词上用力点按即可查词，无需选中。选择同时显示时，轻译会尽量避开系统查询窗口。", 145)
+    note("在英文单词上用力点按即可查词，无需选中。选择同时显示时，叩文会尽量避开系统查询窗口。", 145)
     separator(134)
     title("单词本", 94)
     note("点翻译卡片上的星标收藏词条和双语例句。关闭自动保存后，只有手动收藏的词条会写入本机。", 39)
@@ -130,7 +130,7 @@ final class Preferences: NSObject, NSWindowDelegate {
     accessibility.target = self
     accessibility.action = #selector(openAccess)
     put(accessibility, 281, 237, 177, 36)
-    note("允许后，轻译可以直接读取指针下的文字，并在「仅轻译」模式下尝试关闭对应的系统查询窗口。", 178)
+    note("允许后，叩文可以直接读取指针下的文字，并在「仅叩文」模式下尝试关闭对应的系统查询窗口。", 178)
     separator(160)
     title("屏幕取词", 118)
     status.alignment = .right
@@ -271,11 +271,11 @@ final class Preferences: NSObject, NSWindowDelegate {
     accessibility.title = AXIsProcessTrusted() ? "辅助功能已允许" : "允许辅助功能…"
     let ok = canTryCapture
     if ok { defaults.removeObject(forKey: key) }
-    status.stringValue = ok ? "已允许" : "未授权或需重新打开轻译"
+    status.stringValue = ok ? "已允许" : "未授权或需重新打开叩文"
     status.textColor = ok ? .systemGreen : .systemOrange
     action.title = ok ? "查看系统设置…" : (defaults.bool(forKey: key) ? "打开系统设置…" : "允许屏幕取词…")
     picker.selectedSegment = mode
-    item.button?.toolTip = ok ? "轻译 · Force Click" : "轻译 · 请检查设置中的屏幕取词"
+    item.button?.toolTip = ok ? "叩文 · Force Click" : "叩文 · 请检查设置中的屏幕取词"
   }
   func show(_ welcome: Bool = false) {
     if !window.isVisible {
@@ -285,7 +285,7 @@ final class Preferences: NSObject, NSWindowDelegate {
       engineChanged()
       remember.state = defaults.bool(forKey: "disableHistory") ? .off : .on
     }
-    window.title = welcome ? "欢迎使用轻译" : "轻译设置"
+    window.title = welcome ? "欢迎使用叩文" : "叩文设置"
     refresh()
     NSApp.activate(ignoringOtherApps: true)
     window.makeKeyAndOrderFront(nil)
