@@ -1,5 +1,17 @@
 # 版本记录 · Release notes
 
+## [v1.4.2](https://github.com/FieldDiTian/QingYi/releases/tag/v1.4.2)
+
+- 修复 macOS 上图标多出一圈灰白边框的问题。字典封面现在贴合系统圆角。
+- 新增「设置 → 查词 → 登录时启动叩文」，默认关闭。
+
+- Fixed the extra gray border around the app icon on macOS.
+- Added Launch at Login under Settings → 查词. It’s off by default.
+
+下载 Kouwen-1.4.2-arm64.zip，退出叩文后解压并替换旧版。需要 Apple 芯片和 macOS 26 或以上版本。此版本使用开发者签名，未经 Apple 公证。
+
+Quit Kouwen and replace the app with the unzipped copy. Requires Apple silicon and macOS 26 or later. This development-signed build is not notarized.
+
 ## [v1.4.1](https://github.com/FieldDiTian/QingYi/releases/tag/v1.4.1)
 
 叩文换上了新图标。红色字典封面配上绿色波纹和黄铜门环。翻译功能、设置和单词本保持不变。
