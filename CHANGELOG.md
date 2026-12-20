@@ -1,5 +1,15 @@
 # 版本记录 · Release notes
 
+## [v1.4.1](https://github.com/FieldDiTian/QingYi/releases/tag/v1.4.1)
+
+叩文换上了新图标。红色字典封面配上绿色波纹和黄铜门环。翻译功能、设置和单词本保持不变。
+
+Kouwen has a new icon featuring a brass door knocker on a red dictionary with a green wave. Translation, preferences and vocabulary history are unchanged.
+
+下载 Kouwen-1.4.1-arm64.zip，退出叩文后解压替换旧版。适用于 Apple 芯片和 macOS 26 及以上版本。开发者签名，未经 Apple 公证。
+
+Quit Kouwen and replace the app with the unzipped copy. Requires Apple silicon and macOS 26+. Development signed, not notarized.
+
 ## [v1.4.0](https://github.com/FieldDiTian/QingYi/releases/tag/v1.4.0)
 
 轻译更名为 **叩文 · Kouwen**。新图标用 A 和「文」表示英译中，用手指下的波纹表示触控板重压。窗口布局、翻译流程和本机数据路径保持不变。源码、脚本、测试和文档已分目录整理。
